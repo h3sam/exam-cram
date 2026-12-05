@@ -1,0 +1,143 @@
+#!/usr/bin/env -S uv run --quiet --script
+# Build an Anki deck (.apkg) from TOML card files, after checking them; needs no Anki install.
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["genanki==0.13.1"]
+# ///
+"""Usage: anki-deck <deck-folder> [-o out.apkg] [--check]
+
+Reads every *.toml in <deck-folder>. Exactly one file holds a [deck] table:
+  name  deck name shown in Anki (required)
+  id    integer deck id (optional; derived from the name when absent)
+  rtl   true wraps every field in a right-to-left block (Persian, Arabic, Hebrew)
+Every file may hold [[card]] tables:
+  kind    "basic" (front, back) or "cloze" (text with {{c1::...}}, optional extra)
+  tier    "core", "supporting" or "trivia" (default "core"); sets the order new cards appear in
+  lecture optional tag such as "L03"
+  source  optional, shown under the answer (slide or page)
+Math uses MathJax: \\( ... \\) inline, \\[ ... \\] displayed.
+
+--check validates and exits without writing. Checks: every file parses, one [deck],
+required fields present, known kind and tier, cloze text has a {{c1::...}} deletion,
+no two cards share a front. Each note's id comes from its front (or cloze text), so
+re-importing an edited deck updates notes instead of duplicating them; changing a
+card's question makes it a new card.
+"""
+import argparse
+import hashlib
+import re
+import sys
+import tomllib
+from pathlib import Path
+
+import genanki
+
+TIERS = {"core": 0, "supporting": 1, "trivia": 2}
+CSS = """.card { font-family: sans-serif; font-size: 20px; text-align: left; color: black; background: white; }
+.nightMode .card, .card.nightMode { color: #eee; background: #222; }
+.cloze { font-weight: bold; color: #1565c0; }
+.nightMode .cloze { color: #90caf9; }
+.src { font-size: 13px; color: #888; margin-top: 1em; }"""
+BASIC = genanki.Model(
+    1765000101, "Exam Prep Basic",
+    fields=[{"name": "Front"}, {"name": "Back"}, {"name": "Source"}],
+    templates=[{"name": "Card 1", "qfmt": "{{Front}}",
+                "afmt": '{{FrontSide}}<hr id="answer">{{Back}}<div class="src">{{Source}}</div>'}],
+    css=CSS)
+CLOZE = genanki.Model(
+    1765000102, "Exam Prep Cloze",
+    fields=[{"name": "Text"}, {"name": "Extra"}, {"name": "Source"}],
+    templates=[{"name": "Cloze", "qfmt": "{{cloze:Text}}",
+                "afmt": '{{cloze:Text}}<br>{{Extra}}<div class="src">{{Source}}</div>'}],
+    css=CSS, model_type=genanki.Model.CLOZE)
+
+
+def html(s: str) -> str:
+    s = s.strip().replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return s.replace("\n", "<br>")
+
+
+def load(folder: Path):
+    errors, deck, cards = [], None, []
+    files = sorted(folder.glob("*.toml"))
+    if not files:
+        sys.exit(f"no .toml files in {folder}")
+    for f in files:
+        try:
+            data = tomllib.loads(f.read_text(encoding="utf-8"))
+        except tomllib.TOMLDecodeError as e:
+            errors.append(f"{f.name}: does not parse: {e}")
+            continue
+        if "deck" in data:
+            if deck:
+                errors.append(f"{f.name}: second [deck] table (first was in {deck[0]})")
+            else:
+                deck = (f.name, data["deck"])
+        for i, c in enumerate(data.get("card", []), 1):
+            where = f"{f.name} card {i}"
+            kind, tier = c.get("kind"), c.setdefault("tier", "core")
+            if kind == "basic":
+                for k in ("front", "back"):
+                    if not str(c.get(k, "")).strip():
+                        errors.append(f"{where}: basic card needs '{k}'")
+            elif kind == "cloze":
+                if not re.search(r"\{\{c\d+::", c.get("text", "")):
+                    errors.append(f"{where}: cloze text needs a {{{{c1::...}}}} deletion")
+            else:
+                errors.append(f"{where}: kind must be 'basic' or 'cloze', got {kind!r}")
+            if tier not in TIERS:
+                errors.append(f"{where}: tier must be core, supporting or trivia, got {tier!r}")
+            cards.append((where, c))
+    if not deck:
+        errors.append("no file holds a [deck] table")
+    elif not str(deck[1].get("name", "")).strip():
+        errors.append(f"{deck[0]}: [deck] needs a name")
+    seen = {}
+    for where, c in cards:
+        key = (c.get("front") or c.get("text") or "").strip()
+        if key and key in seen:
+            errors.append(f"{where}: same front as {seen[key]}")
+        seen.setdefault(key, where)
+    return errors, (deck[1] if deck else None), [c for _, c in cards]
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("folder", type=Path)
+    ap.add_argument("-o", "--out", type=Path)
+    ap.add_argument("--check", action="store_true", help="validate only")
+    a = ap.parse_args()
+    folder = a.folder.resolve()
+    errors, meta, cards = load(folder)
+    if errors:
+        sys.exit("\n".join(errors) + f"\n{len(errors)} problem(s); no deck written")
+    counts = {t: sum(c["tier"] == t for c in cards) for t in TIERS}
+    if a.check:
+        print(f"ok: {len(cards)} cards {counts}")
+        return
+    deck_id = meta.get("id") or int(hashlib.sha1(meta["name"].encode()).hexdigest()[:8], 16)
+    deck = genanki.Deck(deck_id, meta["name"])
+    rtl = meta.get("rtl", False)
+
+    def field(s: str) -> str:
+        out = html(s or "")
+        return f'<div dir="rtl" style="text-align:right">{out}</div>' if rtl and out else out
+
+    ordered = sorted(enumerate(cards), key=lambda x: (TIERS[x[1]["tier"]], x[0]))
+    for pos, (_, c) in enumerate(ordered):
+        tags = [f"tier::{c['tier']}"] + ([str(c["lecture"])] if c.get("lecture") else [])
+        src = html(str(c.get("source", "")))
+        if c["kind"] == "basic":
+            note = genanki.Note(BASIC, [field(c["front"]), field(c["back"]), src], tags=tags,
+                                guid=genanki.guid_for(c["front"].strip()), due=pos)
+        else:
+            note = genanki.Note(CLOZE, [field(c["text"]), field(c.get("extra", "")), src], tags=tags,
+                                guid=genanki.guid_for(c["text"].strip()), due=pos)
+        deck.add_note(note)
+    out = a.out or folder / (re.sub(r"[^\w-]+", "-", meta["name"]).strip("-").lower() + ".apkg")
+    genanki.Package(deck).write_to_file(out)
+    print(f"{out}: {len(cards)} cards {counts}")
+
+
+if __name__ == "__main__":
+    main()
