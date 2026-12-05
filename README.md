@@ -24,7 +24,7 @@ agent:  Wrong. First wrong step is line 1: the drop height is L·sin30° = 2.5 m
 
 Things you have to remember become Anki cards. Things you have to solve get practised as whole exam-style problems, and you drill only the step that broke. The agent keeps a skill map of the course, so "how ready am I?" gets a number instead of a feeling. Give it past papers and it weights topics by what the professor actually asks.
 
-[docs/EVIDENCE.md](docs/EVIDENCE.md) explains why each rule exists. [docs/walkthrough.html](docs/walkthrough.html) shows one made-up semester with the skill.
+[docs/EVIDENCE.md](docs/EVIDENCE.md) explains why each rule exists.
 
 ## Install
 
