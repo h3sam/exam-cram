@@ -1,6 +1,6 @@
 ---
 name: exam-cram
-description: Exam preparation with the agent as examiner over days and weeks: course triage, past-paper intake, lecture briefs, compound practice problems, flashcard decks, grilling, a skill map, spaced review and exam post-mortems. Use when a student studies course material for a quiz, midterm or final, shares past exams or homework to study from, says "quiz me" or "grill me" on a course topic, or reports how an exam went.
+description: 'Exam preparation with the agent as examiner over days and weeks: course triage, past-paper intake, lecture briefs, compound practice problems, flashcard decks, grilling, a skill map, spaced review and exam post-mortems. Use when a student studies course material for a quiz, midterm or final, shares past exams or homework to study from, says "quiz me" or "grill me" on a course topic, or reports how an exam went.'
 ---
 
 # Exam cram
