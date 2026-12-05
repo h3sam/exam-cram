@@ -2,7 +2,7 @@
 
 [فارسی](README.fa.md)
 
-*Cram the uncrammable.*
+*For the courses no all-nighter can save.*
 
 ```text
 you:    quiz me on Physics 1, midterm Thursday
