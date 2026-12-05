@@ -2,7 +2,7 @@
 
 [فارسی](README.fa.md)
 
-An agent skill that makes your coding agent quiz you for exams instead of doing the work for you.
+*Cram the uncrammable.*
 
 ```text
 you:    quiz me on Physics 1, midterm Thursday
