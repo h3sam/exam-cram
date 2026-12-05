@@ -1,5 +1,7 @@
 # exam-cram
 
+[فارسی](README.fa.md)
+
 An agent skill that makes your coding agent quiz you for exams instead of doing the work for you. You solve problems closed-book. The agent finds your first wrong step, decides what you practise next, and tracks how ready you are with a number.
 
 ```text
@@ -22,15 +24,13 @@ agent:  Wrong. First wrong step is line 1: the drop height is L·sin30° = 2.5 m
 
 That's the whole idea. The rest of the skill is bookkeeping so it keeps working over weeks.
 
-## Why I built it
+## Two kinds of studying
 
-I'm an electrical engineering student, and in one midterm season I prepared for four exams with an agent as a study partner. One went to about full marks. One went to about 10%.
+Some exam marks come from remembering: definitions, laws, which value goes where. Spaced flashcards handle those well, so the skill writes an Anki deck and leaves the scheduling to Anki.
 
-The 10% was analog circuits. I started a week late. I practised one formula at a time, and the problems felt easy. The exam chained three or four steps per question, so one early slip killed the whole question. A units slip gave me a current that put a transistor's source above its gate, nothing in my process caught it, and the bad value broke two more parts. A formula I needed was on my own cheat sheet and I didn't find it under pressure.
+Other marks come from solving, and exam problems chain three or four steps. Practising one formula at a time feels easy and then falls apart on the paper, because one early slip sinks the whole question. So problem practice starts from a whole exam-style problem and drills only the step that broke.
 
-The full mark was a memorisation course, done with spaced flashcards.
-
-So the skill treats those as two different jobs. Things you have to remember go into Anki. Things you have to solve get practised as whole exam-style problems, and you only drill the step that broke. [EVIDENCE.md](EVIDENCE.md) has the full record, every rule it produced, and the learning research each rule leans on.
+The rules come from one student's semester of exams with this kind of agent, checked against the research on retrieval practice, spacing, worked examples and AI tutoring. [EVIDENCE.md](EVIDENCE.md) lists each rule with the evidence behind it.
 
 ## How it works
 
